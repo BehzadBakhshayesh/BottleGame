@@ -127,7 +127,7 @@ function BottleGame({ names, onSelect }: BottleGameProps) {
                                 } as CSSProperties
                             }
                         >
-                            <span>{name}</span>
+                            <span className="player-name-label">{name}</span>
                         </div>
                     );
                 })}
