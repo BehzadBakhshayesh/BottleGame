@@ -1,83 +1,165 @@
-import React, { useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
+import "./style.css";
 
-type Props = {
+type BottleGameProps = {
     names: string[];
+    onSelect?: (name: string, index: number) => void;
 };
 
-const RADIUS = 150;
+const FULL_CIRCLE = 360;
+const EXTRA_SPINS = 6;
 
-const BottleGame: React.FC<Props> = ({ names }) => {
+function BottleGame({ names, onSelect }: BottleGameProps) {
+
+
+
     const [rotation, setRotation] = useState(0);
-    const [spinning, setSpinning] = useState(false);
+    const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+    const [isSpinning, setIsSpinning] = useState(false);
 
-    const spin = () => {
-        if (spinning) return;
+    const animationRef = useRef<number | null>(null);
+    const rotationRef = useRef(0);
 
-        setSpinning(true);
+    const animateWithFriction = ({
+        from,
+        to,
+        duration,
+        onUpdate,
+        onComplete,
+    }: {
+        from: number;
+        to: number;
+        duration: number;
+        onUpdate: (value: number) => void;
+        onComplete: () => void;
+    }) => {
+        if (animationRef.current) {
+            cancelAnimationFrame(animationRef.current);
+        }
 
-        const winnerIndex = Math.floor(Math.random() * names.length);
-        const anglePerItem = 360 / names.length;
+        const startTime = performance.now();
+        const distance = to - from;
 
-        const targetAngle = 360 * 5 + winnerIndex * anglePerItem;
+        const easeOutExpo = (t: number) => {
+            return t === 1 ? 1 : 1 - Math.pow(2, -10 * t);
+        };
 
-        setRotation(prev => prev + targetAngle);
+        const tick = (currentTime: number) => {
+            const elapsed = currentTime - startTime;
+            const progress = Math.min(elapsed / duration, 1);
 
-        setTimeout(() => {
-            setSpinning(false);
-        }, 4000);
+            const easedProgress = easeOutExpo(progress);
+            const currentValue = from + distance * easedProgress;
+
+            onUpdate(currentValue);
+
+            if (progress < 1) {
+                animationRef.current = requestAnimationFrame(tick);
+            } else {
+                animationRef.current = null;
+                onComplete();
+            }
+        };
+
+        animationRef.current = requestAnimationFrame(tick);
     };
 
+    const spinBottle = () => {
+        if (isSpinning || names.length < 2) return;
+
+        setIsSpinning(true);
+        setSelectedIndex(null);
+
+        const winnerIndex = Math.floor(Math.random() * names.length);
+        const anglePerPerson = FULL_CIRCLE / names.length;
+        const targetAngle = winnerIndex * anglePerPerson;
+
+        const currentRotation = rotationRef.current;
+        const normalizedCurrent =
+            ((currentRotation % FULL_CIRCLE) + FULL_CIRCLE) % FULL_CIRCLE;
+
+        const neededRotation =
+            FULL_CIRCLE * EXTRA_SPINS +
+            ((targetAngle - normalizedCurrent + FULL_CIRCLE) % FULL_CIRCLE);
+
+        const finalRotation = currentRotation + neededRotation;
+
+        animateWithFriction({
+            from: currentRotation,
+            to: finalRotation,
+            duration: 4200,
+            onUpdate: (value) => {
+                rotationRef.current = value;
+                setRotation(value);
+            },
+            onComplete: () => {
+                rotationRef.current = finalRotation;
+                setRotation(finalRotation);
+                setSelectedIndex(winnerIndex);
+                setIsSpinning(false);
+                onSelect?.(names[winnerIndex], winnerIndex);
+            },
+        });
+    };
+
+    useEffect(() => {
+        return () => {
+            if (animationRef.current) {
+                cancelAnimationFrame(animationRef.current);
+            }
+        };
+    }, []);
+
     return (
-        <div style={{ position: "relative", width: 400, height: 400 }}>
-            {names.map((name, i) => {
-                const angle = (360 / names.length) * i;
-                const rad = (angle * Math.PI) / 180;
+        <div className="bottle-game">
+            <div className="bottle-board">
+                {names.map((name, index) => {
+                    const angle = (FULL_CIRCLE / names.length) * index;
+                    const isSelected = selectedIndex === index;
 
-                const x = 200 + RADIUS * Math.cos(rad);
-                const y = 200 + RADIUS * Math.sin(rad);
+                    return (
+                        <div
+                            key={`${name}-${index}`}
+                            className={`player-name ${isSelected ? "selected" : ""}`}
+                            style={
+                                {
+                                    "--angle": `${angle}deg`,
+                                } as CSSProperties
+                            }
+                        >
+                            <span>{name}</span>
+                        </div>
+                    );
+                })}
 
-                return (
-                    <div
-                        key={i}
-                        style={{
-                            position: "absolute",
-                            left: x,
-                            top: y,
-                            transform: "translate(-50%, -50%)",
-                        }}
-                    >
-                        {name}
-                    </div>
-                );
-            })}
+                <div className="center-dot" />
 
-            <div
-                style={{
-                    position: "absolute",
-                    left: "50%",
-                    top: "50%",
-                    width: 120,
-                    height: 20,
-                    background: "green",
-                    transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
-                    transformOrigin: "50% 50%",
-                    transition: "transform 4s cubic-bezier(0.2,0.8,0.2,1)",
-                    borderRadius: 10,
-                }}
-            />
+                <div
+                    className={`bottle ${isSpinning ? "spinning" : ""}`}
+                    style={{
+                        transform: `translate(-50%, -50%) rotate(${rotation}deg)`,
+                    }}
+                >
+                    <div className="bottle-neck" />
+                    <div className="bottle-body" />
+                </div>
+            </div>
 
             <button
-                onClick={spin}
-                style={{
-                    position: "absolute",
-                    bottom: -50,
-                    left: "50%",
-                    transform: "translateX(-50%)",
-                }}
+                className="spin-button"
+                onClick={spinBottle}
+                disabled={isSpinning || names.length < 2}
             >
-                بچرخان
+                {isSpinning ? "در حال چرخش..." : "بچرخون"}
             </button>
+
+            {selectedIndex !== null && (
+                <div className="result">
+                    انتخاب شد: <strong>{names[selectedIndex]}</strong>
+                </div>
+            )}
         </div>
     );
-};
-export default BottleGame
+}
+
+export default BottleGame;
