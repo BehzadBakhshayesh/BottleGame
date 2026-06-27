@@ -23,9 +23,9 @@ export default defineConfig({
       ],
       manifest: {
         id: '/BottleGame/',
-        name: 'چرخ گردون',
-        short_name: 'چرخ گردون',
-        description: 'چرخ گردون',
+        name: 'بطری بازی',
+        short_name: 'بطری بازی',
+        description: 'بطری بازی',
         theme_color: '#f0f2f5',
         background_color: '#f0f2f5',
         display: 'standalone',

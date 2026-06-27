@@ -9,7 +9,7 @@ const handleShare = async () => {
     const combinedText = `\n  link:\n https://behzadbakhshayesh.github.io/BottleGame/ \n`;
 
     const shareData = {
-        title: "چرخ گردون",
+        title: "بطری بازی",
         text: combinedText,
     };
 
